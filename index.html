@@ -54,7 +54,7 @@ input{width:100%;padding:11px;border:1px solid #bbb;border-radius:8px;font-size:
 <body>
 <div class="top"><div><b>OB | KỆ CHÂM</b><br><small id="who"></small></div><small id="caTxt" title=""></small></div>
 <div class="wrap" id="app"><div class="card mut">Đang tải…</div></div>
-
+ 
 <div id="scan"><div class="box">
   <div class="h" id="scanT">Quét QR</div>
   <div id="reader"></div>
@@ -64,7 +64,7 @@ input{width:100%;padding:11px;border:1px solid #bbb;border-radius:8px;font-size:
   <button class="btn" id="scanX">Hủy</button>
   <div id="fileTmp" style="display:none"></div>
 </div></div>
-
+ 
 <div id="lcam">
   <div id="lcamWrap"><video id="lcamV" playsinline muted autoplay></video><div id="lcamF"></div></div>
   <div id="lcamBar">
@@ -83,9 +83,9 @@ input{width:100%;padding:11px;border:1px solid #bbb;border-radius:8px;font-size:
   <button class="btn" id="cropAgain">Chụp lại</button>
   <button class="btn" id="cropX">Hủy</button>
 </div></div>
-
+ 
 <script>
-/* ====== CẤU HÌNH: Admin điền 2 dòng này ====== */
+/* ====== CẤU HÌNH (đã điền sẵn) ====== */
 var API_URL = 'https://script.google.com/macros/s/AKfycbxkUdLluG47yu9WxtRqyv_AS8UpY3s3r3yZRA1sFBDkfdkcaqgZfcpxt7ZKkvhLSGXa/exec';
 var CLIENT_ID = '993978019574-te4526h4pji412u4f7hiiqf73ved0huo.apps.googleusercontent.com';
 /* ============================================= */
@@ -102,17 +102,20 @@ function api(fn){
 function view(h){$('app').innerHTML=h;window.scrollTo(0,0)}
 function errBox(m){return '<div class="err">'+esc(m)+'</div>'}
 function store(k,v){try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){return null}}
-
+ 
 /* ---------- Khởi động + đăng nhập Google ---------- */
 TOK=store('kc_tok')||'';
 load();
 function load(){
-  api('kcMe').then(function(r){
-    if(!r)throw 'Máy chủ trả về rỗng.';
-    if(!r.u){return loginView(r)}
-    ME=r;$('who').textContent=r.u.name+' · '+r.u.role;$('caTxt').textContent='Xuan.Nguyen';$('caTxt').title='Phiên bản '+r.ver;
-    home();
-  }).catch(function(e){view(errBox(e)+'<button class="btn" onclick="load()">Thử lại</button>')});
+  if(!TOK)return loginView({});
+  view('<div class="card mut">Đang tải…</div>');
+  api('kcMe').then(gotMe).catch(function(e){view(errBox(e)+'<button class="btn" onclick="load()">Thử lại</button>')});
+}
+function gotMe(r){
+  if(!r)throw 'Máy chủ trả về rỗng.';
+  if(!r.u){return loginView(r)}
+  ME=r;$('who').textContent=r.u.name+' · '+r.u.role;$('caTxt').textContent='Xuan.Nguyen';$('caTxt').title='Phiên bản '+r.ver;
+  S={};homeDraw();
 }
 function loginView(r){
   var h='<div class="card"><div class="h">Đăng nhập</div>';
@@ -122,14 +125,14 @@ function loginView(r){
     if(!window.google||!google.accounts){return setTimeout(go,300)}
     google.accounts.id.initialize({client_id:CLIENT_ID,callback:function(res){
       $('lErr').innerHTML='<div class="mut" style="margin-top:8px">Đang đăng nhập…</div>';
-      api('kcLogin',res.credential).then(function(t){TOK=t;store('kc_tok',t);load()}).catch(function(e){$('lErr').innerHTML=errBox(e)});
+      api('kcLogin',res.credential).then(function(d){TOK=d.tok;store('kc_tok',d.tok);gotMe(d.me)}).catch(function(e){$('lErr').innerHTML=errBox(e)});
     }});
     google.accounts.id.renderButton($('gbtn'),{theme:'outline',size:'large',text:'signin_with',locale:'vi',width:280});
   };
   go();
 }
 function logout(){api('kcLogout').finally(function(){store('kc_tok',null);TOK='';try{google.accounts.id.disableAutoSelect()}catch(e){};load()})}
-
+ 
 /* ---------- Tách Lô / HSD từ chữ đọc được (giống máy chủ) ---------- */
 function deAccent_(s) {
   return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toUpperCase();
@@ -212,7 +215,7 @@ function parseLotHsd(text) {
   if (!res.hsd) res.note.push('Không đọc được HSD.');
   return res;
 }
-
+ 
 /* ---------- Trang chính ---------- */
 function home(){
   S={};
@@ -231,7 +234,7 @@ function homeDraw(){
   h+='</div><button class="back" onclick="logout()">Đăng xuất</button>';
   view(h);
 }
-
+ 
 /* ---------- Máy quét ---------- */
 var QR=null,scanCb=null;
 function scan(title){
@@ -280,7 +283,7 @@ function decodeImg(f){
 }
 function busy(t){view('<div class="card mut">'+esc(t||'Đang xử lý…')+'</div>')}
 function cancelled(e){return e==='huy'}
-
+ 
 /* ---------- OUT ---------- */
 function outStart(){
   scan('OUT · Quét QR kệ châm').then(function(code){busy('Đang tải kệ '+code+'…');return api('kcScanKe',code)})
@@ -333,7 +336,7 @@ function outSend(){
 }
 function outSwitch(j){var cl=$('fLot').value,hv=$('fHsd').value,k=$('fKien').value,it=$('fItem').value;outPick(j);$('fLot').value=cl;$('fHsd').value=hv;$('fKien').value=k;$('fItem').value=it}
 function outAgain(){busy('Đang tải kệ…');api('kcScanKe',S.ke.code).then(function(r){S={ke:r.ke,rows:r.rows};outList()}).catch(function(e){view(errBox(e))})}
-
+ 
 /* ---------- IN ---------- */
 function inStart(){
   S={};busy('Đang tải…');
@@ -512,7 +515,7 @@ function inSend(){
   .then(function(r){done(r,'home')})
   .catch(function(e){if(cancelled(e))return;inForm(x,S.src);if(!ib){$('fLot').value=keep.lot;$('fHsd').value=d2v(keep.hsd)}$('fKien').value=keep.kien;$('fItem').value=keep.item;$('fErr').innerHTML=errBox(e)});
 }
-
+ 
 /* ---------- PIC: dòng chờ IB ---------- */
 function ibPage(msg){
   busy('Đang tải…');
@@ -559,7 +562,7 @@ function ibCancel(i){
   api('kcIbCancel',S.ibs[i].id,r).then(function(){ibPage('<div class="ok">✔ Đã hủy dòng chờ '+esc(S.ibs[i].sku)+'</div>')})
   .catch(function(e){$('ibe'+i).innerHTML=errBox(e)});
 }
-
+ 
 /* ---------- Kết quả ---------- */
 function done(r,next){
   var h='<div class="card"><div class="ok">✔ Đã ghi nhận: '+esc(r.msg)+'</div>';
@@ -569,7 +572,7 @@ function done(r,next){
   h+='<button class="btn" onclick="home()">Về trang chính</button></div>';
   view(h);
 }
-
+ 
 /* ---------- Xem kệ ---------- */
 function viewKe(){
   scan('Quét QR kệ châm để xem').then(function(c){busy('Đang tải…');return api('kcScanKe',c)})
@@ -579,7 +582,7 @@ function viewKe(){
     view(h+'<button class="btn" onclick="viewKe()">Quét kệ khác</button></div>')})
   .catch(function(e){if(!cancelled(e))view(errBox(e)+'<button class="btn" onclick="home()">Về trang chính</button>');else home()});
 }
-
+ 
 /* ---------- In QR test ---------- */
 function qrPage(){
   busy('Đang tải mã…');
@@ -594,3 +597,4 @@ function qrPage(){
 </script>
 </body>
 </html>
+ 
