@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>OB | KỆ CHÂM</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#222;background:#f4f5f7}
+.top{background:#fff;border-bottom:1px solid #ddd;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:5}
+.top b{font-size:15px}.top small{color:#777;font-size:12px}
+.wrap{max-width:520px;margin:0 auto;padding:12px}
+.card{background:#fff;border:1px solid #e2e2e2;border-radius:10px;padding:12px;margin-bottom:10px}
+.btn{display:block;width:100%;padding:13px;border:1px solid #bbb;border-radius:8px;background:#fff;font-size:15px;margin-top:8px;cursor:pointer;text-align:center}
+.pri{background:#1f2937;color:#fff;border-color:#1f2937}
+.big{padding:18px;font-size:16px;text-align:left}
+.big small{display:block;color:#777;font-size:12px;margin-top:3px}
+.pri small{color:#cfd3d8}
+.mut{color:#777;font-size:12px}
+.row{border:1px solid #e2e2e2;border-radius:8px;padding:9px 10px;margin-top:7px;cursor:pointer;background:#fff}
+.row:active{background:#f0f0f0}
+.row b{font-size:14px}
+label{display:block;font-size:12px;color:#555;margin-top:10px}
+input{width:100%;padding:11px;border:1px solid #bbb;border-radius:8px;font-size:16px;margin-top:4px}
+.err{background:#fdecec;color:#a32d2d;border-radius:8px;padding:10px;margin-top:10px;font-size:14px}
+.ok{background:#eef6ee;color:#2f6b2f;border-radius:8px;padding:10px;margin-top:10px;font-size:14px}
+.warn{background:#fff6e5;color:#7a4b00;border-radius:8px;padding:10px;margin-top:8px;font-size:13px}
+.h{font-size:16px;font-weight:bold;margin:2px 0 6px}
+.back{background:none;border:none;color:#555;font-size:14px;padding:4px 0;cursor:pointer}
+#scan{position:fixed;inset:0;background:#000d;z-index:20;display:none;align-items:center;justify-content:center}
+#scan .box{background:#fff;border-radius:12px;padding:12px;width:94%;max-width:420px}
+#reader{width:100%;min-height:220px;background:#111;border-radius:8px;overflow:hidden}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.lbl{border:1px solid #999;border-radius:6px;padding:8px;display:flex;align-items:center;justify-content:space-between;background:#fff;break-inside:avoid}
+.lbl span{font-size:18px;font-weight:bold;letter-spacing:.5px}
+#crop{position:fixed;inset:0;background:#000d;z-index:21;display:none;align-items:center;justify-content:center}
+#crop .box{background:#fff;border-radius:12px;padding:12px;width:94%;max-width:440px}
+#cropWrap{position:relative;width:100%;touch-action:none;user-select:none;overflow:hidden;border-radius:8px;background:#111}
+#cropImg{display:block;width:100%;height:auto}
+#cropFrame{position:absolute;border:3px solid #ffd400;box-shadow:0 0 0 2000px rgba(0,0,0,.45);border-radius:4px;cursor:move}
+#lcam{position:fixed;inset:0;background:#000;z-index:22;display:none;flex-direction:column}
+#lcamWrap{position:relative;flex:1;overflow:hidden;display:flex;align-items:center;justify-content:center}
+#lcamV{width:100%;height:100%;object-fit:cover}
+#lcamF{position:absolute;border:3px solid #ffd400;border-radius:6px;box-shadow:0 0 0 2000px rgba(0,0,0,.5)}
+#lcamBar{background:#fff;padding:10px}
+@media print{.top,.noprint{display:none!important}body{background:#fff}.wrap{max-width:none}}
+</style>
+</head>
+<body>
+<div class="top"><div><b>OB | KỆ CHÂM</b><br><small id="who"></small></div><small id="caTxt" title=""></small></div>
+<div class="wrap" id="app"><div class="card mut">Đang tải…</div></div>
+
+<div id="scan"><div class="box">
+  <div class="h" id="scanT">Quét QR</div>
+  <div id="reader"></div>
+  <div id="scanMsg" class="mut" style="margin-top:6px"></div>
+  <label class="btn" style="margin-top:8px">📷 Chụp mã<input id="scanFile" type="file" accept="image/*" capture="environment" style="display:none"></label>
+  <div id="scanManual" style="display:none"><label>Nhập mã (chỉ để test)</label><input id="scanIn" autocomplete="off" autocapitalize="characters"><button class="btn" id="scanGo">Xác nhận mã</button></div>
+  <button class="btn" id="scanX">Hủy</button>
+  <div id="fileTmp" style="display:none"></div>
+</div></div>
+
+<div id="lcam">
+  <div id="lcamWrap"><video id="lcamV" playsinline muted autoplay></video><div id="lcamF"></div></div>
+  <div id="lcamBar">
+    <div class="mut" id="lcamMsg">Đưa dòng Số lô / HD vào trong khung vàng rồi bấm Chụp</div>
+    <label for="lcamSize">Cỡ khung</label><input id="lcamSize" type="range" min="40" max="95" step="1" value="80" style="padding:0">
+    <button class="btn pri" id="lcamGo">Chụp</button>
+    <label class="btn">Chọn ảnh có sẵn<input id="lcamFile" type="file" accept="image/*" style="display:none"></label>
+    <button class="btn" id="lcamX">Hủy</button>
+  </div>
+</div>
+<div id="crop"><div class="box">
+  <div class="h">Kéo khung trùm lên dòng Lô / HSD</div>
+  <div id="cropWrap"><img id="cropImg" alt=""><div id="cropFrame"></div></div>
+  <label for="cropSize" style="margin-top:8px">Cỡ khung</label><input id="cropSize" type="range" min="35" max="100" step="1" value="80" style="padding:0">
+  <button class="btn pri" id="cropGo">Đọc vùng này</button>
+  <button class="btn" id="cropAgain">Chụp lại</button>
+  <button class="btn" id="cropX">Hủy</button>
+</div></div>
+
+<script>
+/* ====== CẤU HÌNH: Admin điền 2 dòng này ====== */
+var API_URL = 'DAN_LINK_EXEC_CUA_APPS_SCRIPT_VAO_DAY';
+var CLIENT_ID = 'DAN_CLIENT_ID_VAO_DAY.apps.googleusercontent.com';
+/* ============================================= */
+var TOK = '', ME = null, S = {};
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function fmt(n){return (+n||0).toLocaleString('vi-VN')}
+function api(fn){
+  var a=[].slice.call(arguments,1);
+  return fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:fn,args:a,tok:TOK})})
+    .then(function(r){if(!r.ok)throw 'Lỗi kết nối ('+r.status+')';return r.json()},function(){throw 'Không kết nối được máy chủ. Kiểm tra mạng.'})
+    .then(function(j){if(!j.ok)throw j.err;return j.data});
+}
+function view(h){$('app').innerHTML=h;window.scrollTo(0,0)}
+function errBox(m){return '<div class="err">'+esc(m)+'</div>'}
+function store(k,v){try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){return null}}
+
+/* ---------- Khởi động + đăng nhập Google ---------- */
+TOK=store('kc_tok')||'';
+load();
+function load(){
+  api('kcMe').then(function(r){
+    if(!r)throw 'Máy chủ trả về rỗng.';
+    if(!r.u){return loginView(r)}
+    ME=r;$('who').textContent=r.u.name+' · '+r.u.role;$('caTxt').textContent='Xuan.Nguyen';$('caTxt').title='Phiên bản '+r.ver;
+    home();
+  }).catch(function(e){view(errBox(e)+'<button class="btn" onclick="load()">Thử lại</button>')});
+}
+function loginView(r){
+  var h='<div class="card"><div class="h">Đăng nhập</div>';
+  if(r&&r.denied)h+=errBox('Gmail '+r.denied+' chưa được cấp quyền. Liên hệ PIC.');
+  view(h+'<div id="gbtn" style="margin-top:10px"></div><div id="lErr"></div></div>');
+  var go=function(){
+    if(!window.google||!google.accounts){return setTimeout(go,300)}
+    google.accounts.id.initialize({client_id:CLIENT_ID,callback:function(res){
+      $('lErr').innerHTML='<div class="mut" style="margin-top:8px">Đang đăng nhập…</div>';
+      api('kcLogin',res.credential).then(function(t){TOK=t;store('kc_tok',t);load()}).catch(function(e){$('lErr').innerHTML=errBox(e)});
+    }});
+    google.accounts.id.renderButton($('gbtn'),{theme:'outline',size:'large',text:'signin_with',locale:'vi',width:280});
+  };
+  go();
+}
+function logout(){api('kcLogout').finally(function(){store('kc_tok',null);TOK='';try{google.accounts.id.disableAutoSelect()}catch(e){};load()})}
+
+/* ---------- Tách Lô / HSD từ chữ đọc được (giống máy chủ) ---------- */
+function deAccent_(s) {
+  return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toUpperCase();
+}
+function pad2_(n) { return ('0' + n).slice(-2); }
+function datesIn_(line) {
+  var out = [], m, s = line.replace(/[Oo](?=\d)|(?<=\d)[Oo]/g, '0');
+  var re1 = /(?<!\d)(\d{1,2})\s*[.\/\-]\s*(\d{1,2})\s*[.\/\-]\s*(\d{4}|\d{2})(?!\d)/g;
+  while ((m = re1.exec(s))) {
+    var d = +m[1], mo = +m[2], y = +m[3]; if (y < 100) y += 2000;
+    if (d >= 1 && d <= 31 && mo >= 1 && mo <= 12 && y >= 2000 && y <= 2099) out.push({ s: pad2_(d) + '/' + pad2_(mo) + '/' + y, v: y * 1e4 + mo * 100 + d, i: m.index });
+  }
+  var re2 = /(?<!\d)(\d{4})\s*[.\/\-]\s*(\d{1,2})\s*[.\/\-]\s*(\d{1,2})(?!\d)/g;
+  while ((m = re2.exec(s))) {
+    var y2 = +m[1], mo2 = +m[2], d2 = +m[3];
+    if (y2 >= 2000 && y2 <= 2099 && mo2 <= 12 && mo2 >= 1 && d2 >= 1 && d2 <= 31) out.push({ s: pad2_(d2) + '/' + pad2_(mo2) + '/' + y2, v: y2 * 1e4 + mo2 * 100 + d2, i: m.index });
+  }
+  if (!out.length) {
+    var re3 = /(?:^|[^\d.\/\-])(\d{1,2})\s*[.\/\-]\s*(\d{4})(?!\d)/g;
+    while ((m = re3.exec(s))) {
+      var mo3 = +m[1], y3 = +m[2];
+      if (mo3 >= 1 && mo3 <= 12 && y3 >= 2000 && y3 <= 2099) {
+        var last = new Date(y3, mo3, 0).getDate();
+        out.push({ s: pad2_(last) + '/' + pad2_(mo3) + '/' + y3, v: y3 * 1e4 + mo3 * 100 + last, i: m.index, monthOnly: true });
+      }
+    }
+  }
+  return out;
+}
+function parseLotHsd(text) {
+  var lines = String(text || '').split(/\r?\n/).map(function (x) { return x.trim(); }).filter(String);
+  var U = lines.map(deAccent_);
+  var res = { lot: '', hsd: '', note: [] };
+  var kLot = /(LOT\s*NO|LOT|SO\s*LO|BATCH\s*NO|BATCH|B\.?\s*NO|\bLO\b|\bSL\b)/g;
+  var kExp = /(EXP\.?\s*DATE|EXPIRY|EXP|HSD|HAN\s*DUNG|\bHD\b|USE\s*BY|BEST\s*BEFORE)/;
+  var kMfg = /(MFG|NSX|NGAY\s*SX|MANUFACTUR|PRODUCTION|\bSX\s*:)/;
+  for (var i = 0; i < U.length && !res.lot; i++) {
+    var m, lastEnd = -1;
+    kLot.lastIndex = 0;
+    while ((m = kLot.exec(U[i]))) lastEnd = m.index + m[0].length;
+    if (lastEnd < 0 || kExp.test(U[i]) && !/LOT|LO\b|BATCH/.test(U[i].slice(0, U[i].search(kExp) + 1))) continue;
+    var cands = [U[i].slice(lastEnd)].concat(U[i + 1] && !kExp.test(U[i + 1]) && !kMfg.test(U[i + 1]) ? [U[i + 1]] : []);
+    for (var c = 0; c < cands.length && !res.lot; c++) {
+      var toks = cands[c].replace(/[()\[\]:;,]/g, ' ').split(/\s+/);
+      for (var t = 0; t < toks.length; t++) {
+        var tk = toks[t].replace(/^[^A-Z0-9]+|[^A-Z0-9]+$/g, '');
+        if (/^[\dO]+$/.test(tk) && /\d{3}/.test(tk)) tk = tk.replace(/O/g, '0');
+        if (tk.length >= 3 && /\d/.test(tk) && !/^\d{1,2}[.\/\-]\d{1,2}[.\/\-]\d{2,4}$/.test(tk) && !/^(NO|SX)$/.test(tk)) { res.lot = tk; break; }
+      }
+    }
+  }
+  if (!res.lot) {
+    for (var q = 0; q < U.length && !res.lot; q++) {
+      if (kExp.test(U[q]) || kMfg.test(U[q])) continue;
+      var tq = U[q].replace(/[()\[\]:;,]/g, ' ').split(/\s+/);
+      for (var w = 0; w < tq.length; w++) {
+        var tw = tq[w].replace(/^[^A-Z0-9]+|[^A-Z0-9]+$/g, '');
+        if (/^[\dO]+$/.test(tw) && /\d{3}/.test(tw)) tw = tw.replace(/O/g, '0');
+        if (tw.length >= 4 && /\d/.test(tw) && !/[.\/\-]/.test(tq[w].slice(1, -1)) && !/^\d{1,2}[.\/\-]\d{1,2}/.test(tw)) { res.lot = tw; res.note.push('Không thấy chữ Lô, lấy chuỗi số đầu tiên.'); break; }
+      }
+    }
+  }
+  var hs = null;
+  for (var j = 0; j < U.length && !hs; j++) {
+    var e = U[j].search(kExp);
+    if (e < 0) continue;
+    var ds = datesIn_(U[j].slice(e));
+    if (!ds.length && U[j + 1]) ds = datesIn_(U[j + 1]);
+    if (ds.length) hs = ds[0];
+  }
+  if (!hs) {
+    var all = [];
+    U.forEach(function (l) { if (!kMfg.test(l)) all = all.concat(datesIn_(l)); });
+    if (!all.length) U.forEach(function (l) { all = all.concat(datesIn_(l)); });
+    all.sort(function (a, b) { return b.v - a.v; });
+    if (all.length) { hs = all[0]; res.note.push('Không thấy chữ HD/EXP, lấy ngày xa nhất.'); }
+  }
+  if (hs) { res.hsd = hs.s; if (hs.monthOnly) res.note.push('HSD chỉ có tháng/năm, đã lấy ngày cuối tháng.'); }
+  if (!res.lot) res.note.push('Không đọc được Lô.');
+  if (!res.hsd) res.note.push('Không đọc được HSD.');
+  return res;
+}
+
+/* ---------- Trang chính ---------- */
+function home(){
+  S={};
+  api('kcMe').then(function(r){if(r)ME=r;homeDraw()}).catch(function(){homeDraw()});
+  homeDraw();
+}
+function homeDraw(){
+  var m=ME.my||{n:{},last:[]};
+  var h='<div class="mut" style="margin-bottom:4px">'+esc(ME.ca)+' · '+esc(ME.ngayCa)+'</div>'+
+  '<button class="btn big pri" onclick="outStart()">OUT – Châm về kệ thường<small>Quét kệ châm → chọn lô → quét kệ thường</small></button>'+
+  '<button class="btn big" onclick="inStart()">IN – Đưa về kệ Châm<small>Từ kệ thường hoặc từ IB → quét kệ châm</small></button>'+
+  '<button class="btn" onclick="viewKe()">Xem hàng trên kệ châm</button>';
+  if(ME.u.role!=='NV')h+='<button class="btn" onclick="ibPage()">PIC · Tạo dòng chờ IB</button><button class="btn" onclick="qrPage()">In QR để test</button>';
+  h+='<div class="card" style="margin-top:12px"><div class="h">Lệnh của tôi ca này</div><div class="mut">IN: '+(m.n.IN||0)+' · OUT: '+(m.n.OUT||0)+'</div>';
+  (m.last||[]).forEach(function(x){h+='<div class="mut" style="margin-top:6px;border-top:1px solid #eee;padding-top:6px">'+esc(x.t)+' · <b>'+esc(x.lenh)+'</b> · '+esc(x.sku)+' · '+fmt(x.item)+' item · '+esc(x.ke)+' ⇄ '+esc(x.kt)+'</div>'});
+  h+='</div><button class="back" onclick="logout()">Đăng xuất</button>';
+  view(h);
+}
+
+/* ---------- Máy quét ---------- */
+var QR=null,scanCb=null;
+function scan(title){
+  return new Promise(function(ok,no){
+    scanCb={ok:ok,no:no};$('scanT').textContent=title;$('scanMsg').textContent='Đang mở camera…';
+    $('scanManual').style.display=ME&&ME.nhapTay?'block':'none';$('scanIn').value='';
+    $('scan').style.display='flex';$('reader').style.display='block';
+    try{
+      QR=new Html5Qrcode('reader');
+      QR.start({facingMode:'environment'},{fps:10,qrbox:{width:220,height:220}},function(t){scanDone(t)},function(){})
+        .then(function(){$('scanMsg').textContent='Đưa mã QR vào khung'})
+        .catch(function(){camOff()});
+    }catch(e){camOff()}
+  });
+}
+function camOff(){QR=null;$('reader').style.display='none';$('scanMsg').textContent='Bấm "Chụp mã" rồi chụp rõ mã QR (camera trực tiếp bị chặn trên web này).'}
+function scanStop(){var q=QR;QR=null;$('scan').style.display='none';if(q){try{q.stop().then(function(){q.clear()}).catch(function(){})}catch(e){}}}
+function scanDone(t){var c=String(t||'').trim().toUpperCase().replace(/\s+/g,'');if(!c||!scanCb)return;var cb=scanCb;scanCb=null;scanStop();cb.ok(c)}
+$('scanX').onclick=function(){var cb=scanCb;scanCb=null;scanStop();if(cb)cb.no('huy')};
+$('scanGo').onclick=function(){scanDone($('scanIn').value)};
+$('scanIn').onkeydown=function(e){if(e.key==='Enter')scanDone(this.value)};
+$('scanFile').onchange=function(){
+  var f=this.files[0];this.value='';if(!f)return;$('scanMsg').textContent='Đang đọc ảnh…';
+  var fail=function(){$('scanMsg').textContent='Không đọc được mã. Chụp lại: để mã nằm giữa, đủ sáng, không rung.'};
+  var go=function(){decodeImg(f).then(function(t){if(t)scanDone(t);else new Html5Qrcode('fileTmp').scanFile(f,false).then(scanDone).catch(fail)}).catch(fail)};
+  if(QR){var q=QR;QR=null;q.stop().then(function(){q.clear();go()}).catch(go)}else go();
+};
+function decodeImg(f){
+  return new Promise(function(ok){
+    var url=URL.createObjectURL(f),img=new Image();
+    img.onerror=function(){URL.revokeObjectURL(url);ok('')};
+    img.onload=function(){
+      var W=img.naturalWidth,H=img.naturalHeight,cv=document.createElement('canvas'),cx=cv.getContext('2d');
+      var tries=[[1,800],[1,1200],[0.6,900],[1,1600],[0.4,800],[1,500]];
+      for(var i=0;i<tries.length;i++){
+        var cr=tries[i][0],mx=tries[i][1],cw=W*cr,ch=H*cr,sx=(W-cw)/2,sy=(H-ch)/2,sc=Math.min(1,mx/Math.max(cw,ch));
+        cv.width=Math.round(cw*sc);cv.height=Math.round(ch*sc);
+        cx.drawImage(img,sx,sy,cw,ch,0,0,cv.width,cv.height);
+        var d=cx.getImageData(0,0,cv.width,cv.height),r=window.jsQR?jsQR(d.data,d.width,d.height,{inversionAttempts:'attemptBoth'}):null;
+        if(r&&r.data){URL.revokeObjectURL(url);return ok(r.data)}
+      }
+      URL.revokeObjectURL(url);ok('');
+    };
+    img.src=url;
+  });
+}
+function busy(t){view('<div class="card mut">'+esc(t||'Đang xử lý…')+'</div>')}
+function cancelled(e){return e==='huy'}
+
+/* ---------- OUT ---------- */
+function outStart(){
+  scan('OUT · Quét QR kệ châm').then(function(code){busy('Đang tải kệ '+code+'…');return api('kcScanKe',code)})
+  .then(function(r){S={ke:r.ke,rows:r.rows};outList()})
+  .catch(function(e){if(!cancelled(e))view(errBox(e)+'<button class="btn" onclick="outStart()">Quét lại</button><button class="btn" onclick="home()">Về trang chính</button>');else home()});
+}
+function keHead(k){return '<div class="h">'+esc(k.code)+'</div><div class="mut">'+esc(k.khuTen)+' · '+esc(k.loai||k.L)+'</div>'}
+function lotRow(t,i,fn){return '<div class="row" onclick="'+fn+'('+i+')"><b>'+esc(t.sku)+'</b> · '+esc(t.ten)+'<div class="mut">Lô '+esc(t.lot)+' · HSD '+esc(t.hsd||'-')+'</div><div class="mut">'+fmt(t.kien)+' kiện · '+fmt(t.item)+' item · Kệ thường '+esc(t.kt||'-')+'</div></div>'}
+function outList(){
+  var h='<button class="back" onclick="home()">‹ Trang chính</button><div class="card">'+keHead(S.ke);
+  if(!S.rows.length)h+='<div class="warn">Kệ này đang trống.</div>';
+  S.rows.forEach(function(t,i){h+=lotRow(t,i,'outPick')});
+  view(h+'</div>');
+}
+function outPick(i){
+  var t=S.rows[i];S.t=t;
+  view('<button class="back" onclick="outList()">‹ '+esc(S.ke.code)+'</button><div class="card"><div class="h">OUT · Châm về kệ thường</div>'+
+  '<div class="row" style="cursor:default"><b>'+esc(t.sku)+'</b> · '+esc(t.ten)+'<div class="mut">Lô '+esc(t.lot)+' · HSD '+esc(t.hsd||'-')+' · Tồn '+fmt(t.kien)+' kiện · '+fmt(t.item)+' item</div><div class="mut">Kệ thường cần quét: <b>'+esc(t.kt||'-')+'</b></div></div>'+
+  '<button class="btn" type="button" style="margin-top:10px" onclick="lotCam()">📷 Chụp Lô/HSD trên hộp để đối chiếu</button><div id="ocrMsg" class="mut"></div>'+
+  '<label>Lô trên hộp</label><input id="fLot" autocomplete="off" autocapitalize="characters">'+
+  '<label>HSD trên hộp</label><input id="fHsd" type="date">'+
+  '<label>Số kiện</label><input id="fKien" type="number" inputmode="numeric" min="0" max="'+t.kien+'">'+
+  '<label>Số item</label><input id="fItem" type="number" inputmode="numeric" min="1" max="'+t.item+'">'+
+  '<div id="fErr"></div><button class="btn pri" onclick="outSend()">Quét kệ thường & gửi</button></div>');
+}
+function readQty(maxKien,maxItem){
+  var k=$('fKien').value===''?NaN:+$('fKien').value,it=+$('fItem').value;
+  if(!(k>=0)||k%1)return 'Nhập số kiện (số nguyên, có thể là 0).';
+  if(!(it>0)||it%1)return 'Nhập số item (số nguyên lớn hơn 0).';
+  if(maxKien!=null&&k>maxKien)return 'Số kiện vượt tồn ('+maxKien+').';
+  if(maxItem!=null&&it>maxItem)return 'Số item vượt tồn ('+maxItem+').';
+  S.kien=k;S.item=it;return '';
+}
+function lotCmp(v){return String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/O/g,'0')}
+function outSend(){
+  if(waitOcr(outSend))return;
+  var t=S.t,cl=$('fLot').value.trim(),ch=v2d($('fHsd').value);
+  if(!cl||!ch){$('fErr').innerHTML=errBox('Chụp hoặc nhập Lô và HSD trên hộp để đối chiếu.');return}
+  if(lotCmp(cl)!==lotCmp(t.lot)||ch!==t.hsd){
+    var j=-1;S.rows.forEach(function(x,i){if(j<0&&lotCmp(x.lot)===lotCmp(cl)&&x.hsd===ch)j=i});
+    $('fErr').innerHTML=errBox('Sai lô: hộp là Lô '+cl+' · HSD '+ch+', dòng đã chọn là Lô '+t.lot+' · HSD '+(t.hsd||'-')+'.')+
+      (j>=0?'<button class="btn" onclick="outSwitch('+j+')">Chuyển sang dòng đúng: Lô '+esc(S.rows[j].lot)+' · HSD '+esc(S.rows[j].hsd)+'</button>':'<div class="warn">Kệ này không có dòng nào đúng lô/HSD đó. Kiểm tra lại hoặc liên hệ PIC.</div>');
+    return;
+  }
+  var e=readQty(t.kien,t.item);if(e){$('fErr').innerHTML=errBox(e);return}
+  var keep={kien:S.kien,item:S.item,cl:cl,ch:ch};
+  scan('OUT · Quét QR kệ thường').then(function(kt){busy('Đang gửi lệnh…');return api('kcSubmit',{lenh:'OUT',ke:S.ke.code,tonId:t.id,kt:kt,kien:keep.kien,item:keep.item,chkLot:keep.cl,chkHsd:keep.ch})})
+  .then(function(r){done(r,'outAgain')})
+  .catch(function(e){if(cancelled(e))return;outPick(S.rows.indexOf(t));$('fLot').value=keep.cl;$('fHsd').value=d2v(keep.ch);$('fKien').value=keep.kien;$('fItem').value=keep.item;$('fErr').innerHTML=errBox(e)});
+}
+function outSwitch(j){var cl=$('fLot').value,hv=$('fHsd').value,k=$('fKien').value,it=$('fItem').value;outPick(j);$('fLot').value=cl;$('fHsd').value=hv;$('fKien').value=k;$('fItem').value=it}
+function outAgain(){busy('Đang tải kệ…');api('kcScanKe',S.ke.code).then(function(r){S={ke:r.ke,rows:r.rows};outList()}).catch(function(e){view(errBox(e))})}
+
+/* ---------- IN ---------- */
+function inStart(){
+  S={};busy('Đang tải…');
+  api('kcIbList').then(function(ib){
+    S.ib=ib;
+    view('<button class="back" onclick="home()">‹ Trang chính</button><div class="card"><div class="h">IN · Đưa về kệ Châm</div><div class="mut">Hàng lấy từ đâu?</div>'+
+    '<button class="btn big pri" onclick="inKT()">Từ kệ thường<small>Quét kệ thường → chọn SKU → quét kệ châm</small></button>'+
+    '<button class="btn big" onclick="inIB()">Từ IB (hàng mới về) · '+ib.length+' dòng chờ<small>Chọn dòng PIC đã tạo → quét kệ châm</small></button></div>');
+  }).catch(function(e){view(errBox(e)+'<button class="btn" onclick="home()">Về trang chính</button>')});
+}
+function inKT(){
+  scan('IN · Quét QR kệ thường').then(function(kt){busy('Đang tải SKU tại '+kt+'…');return api('kcScanKT',kt)})
+  .then(function(r){S.kt=r.kt;S.list=r.list;inSkuList()})
+  .catch(function(e){if(!cancelled(e))view(errBox(e)+'<button class="btn" onclick="inKT()">Quét lại</button><button class="btn" onclick="home()">Về trang chính</button>');else inStart()});
+}
+function skuRow(x,i,fn){return '<div class="row" onclick="'+fn+'('+i+')"><b>'+esc(x.sku)+'</b> · '+esc(x.ten)+'<div class="mut">'+esc(x.loai)+(x.kes.length?' · Đang ở kệ châm: '+esc(x.kes.join(', ')):' · Chưa có trên kệ châm')+'</div></div>'}
+function inSkuList(){
+  var h='<button class="back" onclick="inStart()">‹ Chọn nguồn</button><div class="card"><div class="h">Kệ thường '+esc(S.kt)+'</div><div class="mut">Chọn SKU lấy từ kệ này</div>';
+  if(!S.list.length)h+='<div class="warn">Danh mục chưa có SKU nào ở kệ thường này. Tìm SKU bên dưới.</div>';
+  S.list.forEach(function(x,i){h+=skuRow(x,i,'inPick')});
+  h+='<label>Tìm SKU khác (mã hoặc tên, ít nhất 3 ký tự)</label><input id="q" oninput="findSku(\'inPickF\')"><div id="qRes"></div></div>';
+  view(h);
+}
+var qT=null;
+function findSku(cb){clearTimeout(qT);qT=setTimeout(function(){var q=$('q').value;if(q.trim().length<3){$('qRes').innerHTML='';return}
+  api('kcFindSku',q).then(function(r){S.found=r;$('qRes').innerHTML=r.length?r.map(function(x,i){return skuRow(x,i,cb)}).join(''):'<div class="mut" style="margin-top:6px">Không thấy SKU.</div>'})},350)}
+function inPickF(i){inForm(S.found[i],'KT')}
+function inPick(i){inForm(S.list[i],'KT')}
+function inIB(){
+  var h='<button class="back" onclick="inStart()">‹ Chọn nguồn</button><div class="card"><div class="h">Dòng chờ IB</div>';
+  if(!S.ib.length)h+='<div class="warn">Không có dòng chờ IB. PIC cần tạo dòng chờ trước.</div>';
+  S.ib.forEach(function(x,i){h+='<div class="row" onclick="inForm(S.ib['+i+'],\'IB\')"><b>'+esc(x.sku)+'</b> · '+esc(x.ten)+'<div class="mut">Lô '+esc(x.lot)+' · HSD '+esc(x.hsd||'-')+' · Còn '+fmt(x.conKien)+' kiện · '+fmt(x.conItem)+' item</div><div class="mut">'+(x.kes.length?'Đang ở kệ châm: '+esc(x.kes.join(', ')):'Chưa có trên kệ châm')+'</div></div>'});
+  view(h+'</div>');
+}
+function inForm(x,src){
+  S.x=x;S.src=src;
+  var ib=src==='IB';
+  view('<button class="back" onclick="'+(ib?'inIB()':'inSkuList()')+'">‹ Quay lại</button><div class="card"><div class="h">IN · Đưa về kệ Châm</div>'+
+  '<div class="row" style="cursor:default"><b>'+esc(x.sku)+'</b> · '+esc(x.ten)+'<div class="mut">'+esc(x.loai)+' · Nguồn: '+(ib?'IB':'kệ thường '+esc(S.kt))+'</div>'+
+  '<div class="mut">'+(x.kes.length?'Nên đưa vào kệ châm: <b>'+esc(x.kes.join(', '))+'</b>':'Chưa có trên kệ châm – chọn kệ đúng loại '+esc(x.loai))+'</div></div>'+
+  (ib?'<div class="mut" style="margin-top:8px">Lô <b>'+esc(x.lot)+'</b> · HSD <b>'+esc(x.hsd||'-')+'</b> (PIC nhập)</div>':
+   '<button class="btn" type="button" style="margin-top:10px" onclick="lotCam()">📷 Chụp lô/HSD để tự điền</button><div id="ocrMsg" class="mut"></div>'+
+   '<label>Lô</label><input id="fLot" autocomplete="off" autocapitalize="characters">'+
+   '<label>HSD</label><input id="fHsd" type="date">')+
+  '<label>Số kiện</label><input id="fKien" type="number" inputmode="numeric" min="0"'+(ib?' max="'+x.conKien+'"':'')+'>'+
+  '<label>Số item</label><input id="fItem" type="number" inputmode="numeric" min="1"'+(ib?' max="'+x.conItem+'"':'')+'>'+
+  '<div id="fErr"></div><button class="btn pri" onclick="inSend()">Quét kệ châm & gửi</button></div>');
+}
+function d2v(s){var m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(s||'');return m?m[3]+'-'+m[2]+'-'+m[1]:''}
+function v2d(v){var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v||'');return m?m[3]+'/'+m[2]+'/'+m[1]:''}
+/* ---------- Chụp Lô/HSD: khung chuẩn + kết quả mới nhất ---------- */
+var CR={img:null,url:'',fx:0.1,fy:0.4,fw:0.8,input:null};
+(function(){try{var f=JSON.parse(store('kc_frame')||'null');if(f){CR.fx=f.fx;CR.fy=f.fy;CR.fw=f.fw}}catch(e){}})();
+var EDIT={};
+document.addEventListener('input',function(e){if(e.target&&(e.target.id==='fLot'||e.target.id==='fHsd'))EDIT[e.target.id]=Date.now()});
+function ocrGo(el){
+  var f=el.files[0];CR.input=el;el.value='';if(!f)return;
+  if(CR.url)URL.revokeObjectURL(CR.url);
+  CR.url=URL.createObjectURL(f);var img=$('cropImg');
+  img.onerror=function(){$('ocrMsg').textContent='Không mở được ảnh. Chụp lại hoặc nhập tay.'};
+  img.onload=function(){CR.img=img;$('crop').style.display='flex';$('cropSize').value=Math.round(CR.fw*100);frameDraw()};
+  img.src=CR.url;
+}
+function frameDraw(){
+  var W=$('cropWrap').clientWidth,H=$('cropWrap').clientHeight,fr=$('cropFrame');
+  var fw=CR.fw*W,fh=Math.min(fw/2,H);
+  CR.fx=Math.max(0,Math.min(CR.fx,1-CR.fw));
+  var y=Math.max(0,Math.min(CR.fy*H,H-fh));CR.fy=H?y/H:0;
+  fr.style.left=CR.fx*W+'px';fr.style.top=y+'px';fr.style.width=fw+'px';fr.style.height=fh+'px';
+}
+(function(){
+  var fr=$('cropFrame'),drag=null;
+  fr.addEventListener('pointerdown',function(e){drag={x:e.clientX,y:e.clientY,fx:CR.fx,fy:CR.fy};fr.setPointerCapture(e.pointerId);e.preventDefault()});
+  fr.addEventListener('pointermove',function(e){if(!drag)return;var W=$('cropWrap').clientWidth,H=$('cropWrap').clientHeight;
+    CR.fx=drag.fx+(e.clientX-drag.x)/W;CR.fy=drag.fy+(e.clientY-drag.y)/H;frameDraw()});
+  fr.addEventListener('pointerup',function(){drag=null});fr.addEventListener('pointercancel',function(){drag=null});
+  $('cropWrap').addEventListener('pointerdown',function(e){if(e.target!==$('cropWrap')&&e.target!==$('cropImg'))return;
+    var r=$('cropWrap').getBoundingClientRect(),W=r.width,H=r.height,fh=Math.min(CR.fw*W/2,H);
+    CR.fx=(e.clientX-r.left)/W-CR.fw/2;CR.fy=((e.clientY-r.top)-fh/2)/H;frameDraw()});
+  $('cropSize').addEventListener('input',function(){var c=CR.fx+CR.fw/2;CR.fw=(+this.value)/100;CR.fx=c-CR.fw/2;frameDraw()});
+  $('cropX').onclick=function(){$('crop').style.display='none'};
+  $('cropAgain').onclick=function(){$('crop').style.display='none';if(CR.input)CR.input.click()};
+  $('cropGo').onclick=function(){store('kc_frame',JSON.stringify({fx:CR.fx,fy:CR.fy,fw:CR.fw}));try{ocrSend()}finally{$('crop').style.display='none'}};
+  window.addEventListener('resize',function(){if($('crop').style.display==='flex')frameDraw()});
+})();
+function ocrSend(){
+  var img=CR.img,W=$('cropWrap').clientWidth,H=$('cropWrap').clientHeight,k=img.naturalWidth/W;
+  var fw=CR.fw*W,fh=Math.min(fw/2,H);
+  readRegion(img,CR.fx*W*k,CR.fy*H*k,fw*k,fh*k);
+}
+/* Cắt vùng trong khung → làm rõ chữ → đọc trên máy (Tesseract) → nếu không ra thì cho đọc bằng Google */
+function readRegion(src,sx,sy,sw,sh){
+  var sc=Math.max(1,1000/sw);sc=Math.min(sc,1600/sw);
+  var cv=document.createElement('canvas'),cx=cv.getContext('2d');
+  cv.width=Math.round(sw*sc);cv.height=Math.round(sh*sc);
+  cx.drawImage(src,sx,sy,sw,sh,0,0,cv.width,cv.height);
+  var d=cx.getImageData(0,0,cv.width,cv.height),a=d.data;
+  for(var i=0;i<a.length;i+=4){var g=0.299*a[i]+0.587*a[i+1]+0.114*a[i+2];g=Math.max(0,Math.min(255,(g-128)*1.5+128));a[i]=a[i+1]=a[i+2]=g}
+  cx.putImageData(d,0,0);
+  S.lastCv=cv;
+  var seq=(S.ocrSeq=(S.ocrSeq||0)+1),t0=Date.now();
+  $('ocrMsg').innerHTML='Đang đọc Lô/HSD trên máy… Bạn cứ nhập số kiện, số item.';
+  var p=tw().then(function(w){return w.recognize(cv)}).then(function(res){
+    if(seq!==S.ocrSeq)return;
+    var r=parseLotHsd(res.data.text||'');
+    applyOcr(r,t0,'máy',res.data.text);
+  }).catch(function(){if(seq===S.ocrSeq)applyOcr({lot:'',hsd:'',note:[]},t0,'máy','')});
+  S.ocrP=p.then(function(){if(seq===S.ocrSeq)S.ocrP=null});
+}
+function applyOcr(r,t0,by,raw){
+  var L=$('fLot'),Hh=$('fHsd');
+  if(r.lot&&L&&!(EDIT.fLot>t0))L.value=r.lot;
+  if(r.hsd&&Hh&&!(EDIT.fHsd>t0))Hh.value=d2v(r.hsd);
+  var m;
+  if(r.lot||r.hsd){m='Đã đọc ('+by+', lần mới nhất): Lô '+esc(r.lot||'?')+' · HSD '+esc(r.hsd||'?')+'. Kiểm tra lại trước khi gửi.';if(r.note&&r.note.length)m+=' <span class="mut">('+esc(r.note.join(' '))+')</span>'}
+  else m='Không thấy Lô/HSD'+(raw?' (đọc ra: "'+esc(String(raw).replace(/\s+/g,' ').slice(0,80))+'")':'')+'.';
+  if(by==='máy'&&(!r.lot||!r.hsd))m+='<button class="btn" type="button" onclick="ocrGoogle()">Đọc lại bằng Google (3–5 giây)</button>';
+  else if(by==='máy')m+=' <a href="javascript:ocrGoogle()">Sai? Đọc lại bằng Google</a>';
+  if($('ocrMsg'))$('ocrMsg').innerHTML=m;
+}
+function ocrGoogle(){
+  if(!S.lastCv)return;
+  var seq=(S.ocrSeq=(S.ocrSeq||0)+1),t0=Date.now();
+  $('ocrMsg').innerHTML='Đang đọc bằng Google…';
+  var p=api('kcOcr',S.lastCv.toDataURL('image/jpeg',0.85).split(',')[1]).then(function(r){if(seq===S.ocrSeq)applyOcr(r,t0,'Google',r.text)})
+   .catch(function(e){if(seq===S.ocrSeq)$('ocrMsg').innerHTML='Không đọc được: '+esc(e)+'. Nhập tay giúp.'});
+  S.ocrP=p.then(function(){if(seq===S.ocrSeq)S.ocrP=null});
+}
+/* Tesseract: tạo 1 lần, dùng lại */
+var TW=null;
+function tw(){
+  if(!TW)TW=Tesseract.createWorker('eng').then(function(w){return w.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'1'}).then(function(){return w})});
+  TW.catch(function(){TW=null});
+  return TW;
+}
+/* Camera trực tiếp có khung cố định */
+var LC={stream:null,fw:0.8};
+(function(){try{var v=+store('kc_lcam');if(v)LC.fw=v}catch(e){}})();
+function lotCam(){
+  try{tw()}catch(e){}
+  $('lcam').style.display='flex';$('lcamSize').value=Math.round(LC.fw*100);lcamFrame();
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$('lcamMsg').textContent='Máy không mở được camera. Bấm "Chọn ảnh có sẵn".';return}
+  navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}},audio:false}).then(function(st){
+    LC.stream=st;var v=$('lcamV');v.srcObject=st;v.play();
+  }).catch(function(){$('lcamMsg').textContent='Chưa cho phép camera. Cho phép camera trong trình duyệt, hoặc bấm "Chọn ảnh có sẵn".'});
+}
+function lcamFrame(){var w=$('lcamWrap'),W=w.clientWidth,H=w.clientHeight,fw=LC.fw*W,fh=fw/2,f=$('lcamF');
+  f.style.width=fw+'px';f.style.height=fh+'px';f.style.left=(W-fw)/2+'px';f.style.top=(H-fh)/2+'px'}
+function lcamStop(){$('lcam').style.display='none';if(LC.stream){LC.stream.getTracks().forEach(function(t){t.stop()});LC.stream=null}}
+$('lcamSize').addEventListener('input',function(){LC.fw=(+this.value)/100;store('kc_lcam',String(LC.fw));lcamFrame()});
+window.addEventListener('resize',function(){if($('lcam').style.display==='flex')lcamFrame()});
+$('lcamX').onclick=lcamStop;
+$('lcamGo').onclick=function(){
+  var v=$('lcamV'),vw=v.videoWidth,vh=v.videoHeight;if(!vw){$('lcamMsg').textContent='Camera chưa sẵn sàng, đợi 1 giây.';return}
+  var W=$('lcamWrap').clientWidth,H=$('lcamWrap').clientHeight,s=Math.max(W/vw,H/vh),ox=(vw*s-W)/2,oy=(vh*s-H)/2;
+  var f=$('lcamF'),fx=f.offsetLeft,fy=f.offsetTop,fw=f.offsetWidth,fh=f.offsetHeight;
+  var sx=(fx+ox)/s,sy=(fy+oy)/s,sw=fw/s,sh=fh/s;
+  var c=document.createElement('canvas');c.width=vw;c.height=vh;c.getContext('2d').drawImage(v,0,0,vw,vh);
+  lcamStop();readRegion(c,sx,sy,sw,sh);
+};
+$('lcamFile').onchange=function(){lcamStop();ocrGo(this)};
+function waitOcr(fn){
+  if(!S.ocrP)return false;
+  $('fErr').innerHTML='<div class="mut" style="margin-top:8px">Đang đọc Lô/HSD, đợi xíu…</div>';
+  S.ocrP.then(function(){$('fErr').innerHTML='';fn()});return true;
+}
+function inSend(){
+  if(waitOcr(inSend))return;
+  var x=S.x,ib=S.src==='IB',lot=ib?x.lot:($('fLot').value||'').trim(),hsd=ib?x.hsd:v2d($('fHsd').value);
+  if(!ib&&!lot){$('fErr').innerHTML=errBox('Nhập Lô.');return}
+  if(!hsd){$('fErr').innerHTML=errBox('Nhập HSD.');return}
+  var e=readQty(ib?x.conKien:null,ib?x.conItem:null);if(e){$('fErr').innerHTML=errBox(e);return}
+  var keep={lot:lot,hsd:hsd,kien:S.kien,item:S.item};
+  scan('IN · Quét QR kệ châm').then(function(ke){busy('Đang gửi lệnh…');
+    return api('kcSubmit',{lenh:'IN',src:S.src,ke:ke,kt:ib?'':S.kt,ibId:ib?x.id:'',sku:x.sku,lot:keep.lot,hsd:keep.hsd,kien:keep.kien,item:keep.item})})
+  .then(function(r){done(r,'home')})
+  .catch(function(e){if(cancelled(e))return;inForm(x,S.src);if(!ib){$('fLot').value=keep.lot;$('fHsd').value=d2v(keep.hsd)}$('fKien').value=keep.kien;$('fItem').value=keep.item;$('fErr').innerHTML=errBox(e)});
+}
+
+/* ---------- PIC: dòng chờ IB ---------- */
+function ibPage(msg){
+  busy('Đang tải…');
+  api('kcIbList').then(function(list){
+    S={ibs:list};
+    var h='<button class="back" onclick="home()">‹ Trang chính</button>'+(msg||'')+
+    '<div class="card"><div class="h">Tạo dòng chờ IB</div>'+
+    '<label>SKU (gõ mã hoặc tên, ít nhất 3 ký tự)</label><input id="q" oninput="findSku(\'ibPickF\')"><div id="qRes"></div><div id="ibSku"></div>'+
+    '<button class="btn" type="button" style="margin-top:10px" onclick="lotCam()">📷 Chụp lô/HSD để tự điền</button><div id="ocrMsg" class="mut"></div>'+
+    '<label>Lô</label><input id="fLot" autocomplete="off" autocapitalize="characters">'+
+    '<label>HSD</label><input id="fHsd" type="date">'+
+    '<label>Số kiện</label><input id="fKien" type="number" inputmode="numeric" min="0">'+
+    '<label>Số item</label><input id="fItem" type="number" inputmode="numeric" min="1">'+
+    '<label>Ghi chú (không bắt buộc)</label><input id="fNote" autocomplete="off">'+
+    '<div id="fErr"></div><button class="btn pri" onclick="ibSave()">Lưu dòng chờ</button></div>'+
+    '<div class="card"><div class="h">Đang chờ lên kệ ('+list.length+')</div>';
+    if(!list.length)h+='<div class="mut">Không có dòng chờ.</div>';
+    list.forEach(function(x,i){h+='<div class="row" style="cursor:default"><b>'+esc(x.sku)+'</b> · '+esc(x.ten)+'<div class="mut">Lô '+esc(x.lot)+' · HSD '+esc(x.hsd||'-')+' · Còn '+fmt(x.conKien)+' kiện · '+fmt(x.conItem)+' item</div>'+
+      '<button class="back" onclick="ibAskCancel('+i+')">Hủy dòng này</button><div id="ibc'+i+'"></div></div>'});
+    view(h+'</div>');
+  }).catch(function(e){view(errBox(e)+'<button class="btn" onclick="home()">Về trang chính</button>')});
+}
+function ibPickF(i){
+  S.sku=S.found[i];$('qRes').innerHTML='';$('q').value=S.sku.sku;
+  $('ibSku').innerHTML='<div class="row" style="cursor:default"><b>'+esc(S.sku.sku)+'</b> · '+esc(S.sku.ten)+'<div class="mut">'+esc(S.sku.loai)+'</div></div>';
+}
+function ibSave(){
+  if(waitOcr(ibSave))return;
+  if(!S.sku||$('q').value.trim()!==S.sku.sku){$('fErr').innerHTML=errBox('Chọn SKU trong danh sách gợi ý.');return}
+  var lot=$('fLot').value.trim(),hsd=v2d($('fHsd').value);
+  if(!lot){$('fErr').innerHTML=errBox('Nhập Lô.');return}
+  if(!hsd){$('fErr').innerHTML=errBox('Nhập HSD.');return}
+  var e=readQty(null,null);if(e){$('fErr').innerHTML=errBox(e);return}
+  var o={sku:S.sku.sku,lot:lot,hsd:hsd,kien:S.kien,item:S.item,note:$('fNote').value};
+  $('fErr').innerHTML='<div class="mut" style="margin-top:8px">Đang lưu…</div>';
+  api('kcIbCreate',o).then(function(r){ibPage('<div class="ok">✔ Đã tạo dòng chờ: '+esc(r.msg)+'</div>')})
+  .catch(function(e){$('fErr').innerHTML=errBox(e)});
+}
+function ibAskCancel(i){
+  $('ibc'+i).innerHTML='<input id="ibr'+i+'" placeholder="Lý do hủy"><button class="btn" onclick="ibCancel('+i+')">Xác nhận hủy</button><div id="ibe'+i+'"></div>';
+}
+function ibCancel(i){
+  var r=$('ibr'+i).value.trim();if(!r){$('ibe'+i).innerHTML=errBox('Nhập lý do hủy.');return}
+  api('kcIbCancel',S.ibs[i].id,r).then(function(){ibPage('<div class="ok">✔ Đã hủy dòng chờ '+esc(S.ibs[i].sku)+'</div>')})
+  .catch(function(e){$('ibe'+i).innerHTML=errBox(e)});
+}
+
+/* ---------- Kết quả ---------- */
+function done(r,next){
+  var h='<div class="card"><div class="ok">✔ Đã ghi nhận: '+esc(r.msg)+'</div>';
+  (r.warn||[]).forEach(function(w){h+='<div class="warn">'+esc(w)+'</div>'});
+  h+='<div class="mut" style="margin-top:6px">Mã lệnh '+esc(r.id)+'</div>';
+  if(next==='outAgain')h+='<button class="btn pri" onclick="outAgain()">OUT tiếp ở kệ '+esc(S.ke.code)+'</button>';
+  h+='<button class="btn" onclick="home()">Về trang chính</button></div>';
+  view(h);
+}
+
+/* ---------- Xem kệ ---------- */
+function viewKe(){
+  scan('Quét QR kệ châm để xem').then(function(c){busy('Đang tải…');return api('kcScanKe',c)})
+  .then(function(r){var h='<button class="back" onclick="home()">‹ Trang chính</button><div class="card">'+keHead(r.ke)+'<div class="mut">'+r.nSku+'/'+r.maxSku+' SKU</div>';
+    if(!r.rows.length)h+='<div class="warn">Kệ này đang trống.</div>';
+    r.rows.forEach(function(t){h+='<div class="row" style="cursor:default"><b>'+esc(t.sku)+'</b> · '+esc(t.ten)+'<div class="mut">Lô '+esc(t.lot)+' · HSD '+esc(t.hsd||'-')+'</div><div class="mut">'+fmt(t.kien)+' kiện · '+fmt(t.item)+' item · Kệ thường '+esc(t.kt||'-')+'</div></div>'});
+    view(h+'<button class="btn" onclick="viewKe()">Quét kệ khác</button></div>')})
+  .catch(function(e){if(!cancelled(e))view(errBox(e)+'<button class="btn" onclick="home()">Về trang chính</button>');else home()});
+}
+
+/* ---------- In QR test ---------- */
+function qrPage(){
+  busy('Đang tải mã…');
+  api('kcQrList').then(function(r){
+    var h='<div class="noprint"><button class="back" onclick="home()">‹ Trang chính</button><div class="mut">Bấm Ctrl+P để in. Kệ châm: '+r.ke.length+' mã · Kệ thường: '+r.kt.length+' mã</div><button class="btn" onclick="window.print()">In</button></div>'+
+      '<div class="h" style="margin-top:10px">Kệ châm</div><div class="grid" id="g1"></div><div class="h" style="margin-top:14px">Kệ thường (theo danh mục SKU)</div><div class="grid" id="g2"></div>';
+    view(h);
+    var put=function(id,list){var g=$(id);list.forEach(function(c){var d=document.createElement('div');d.className='lbl';var s=document.createElement('span');s.textContent=c;var q=document.createElement('div');d.appendChild(s);d.appendChild(q);g.appendChild(d);new QRCode(q,{text:c,width:120,height:120,correctLevel:QRCode.CorrectLevel.M})})};
+    put('g1',r.ke);put('g2',r.kt);
+  }).catch(function(e){view(errBox(e)+'<button class="btn" onclick="home()">Về trang chính</button>')});
+}
+</script>
+</body>
+</html>
